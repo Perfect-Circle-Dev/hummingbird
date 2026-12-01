@@ -120,10 +120,10 @@ a little, and wants to be able to follow and lightly edit the code. So:
   its menu row stays: the header is parked above the window by the height of its first row,
   which is why that row has a set height (`--brand-row` in `site.css`). A signed-out page has
   no menu and its header scrolls away. On a wide screen the stuck header is about a third
-  shorter (76px down to 53px: no tagline, smaller name, 40px pills). The height it gives up
+  shorter (81px down to 53px: no tagline, smaller name and logo, 40px pills). The height it gives up
   comes back as a margin under it, so the page does not jump; `--head-full` and
   `--head-small` in `site.css` hold the two heights and must match what is in the header
-  (they will need raising when the logo is added). The menu sits in the exact middle of the
+  (81px allows for the 60px logo; a taller logo would need it raised again). The menu sits in the exact middle of the
   page.
 - On a phone (under 520px) the header menu shows short names, "Order", "Shares" and "House",
   so three pills, or an organizer's four, fit on one line. Both names are set in
@@ -379,9 +379,9 @@ Hummingbird cart link, the logo slot, nightly backups). All twelve items are bui
 
 Still open from that list:
 
-- Brent supplied the dancing bean on 2026-11-30 and chose to use it as the browser-tab icon
-  and phone icon only, not in the header. The header slot stays: it shows a logo as soon as a
-  `logo.*` file is added to `public/` (WebP preferred, per Brent's usual practice).
+- The dancing bean (supplied by Brent, 2026-11-30) is the browser-tab icon, the phone icon,
+  and the logo at the left of the header: `public/logo.webp`, 180px tall with a see-through
+  background, cut from his drawing. Replacing that file changes the header logo.
 - Making the site an installable app (a PWA: manifest, service worker) was talked through on
   2026-11-30 and put on hold by Brent until the site has run for a couple of months. The open
   worry is iPhones, where an installed app does not share its sign-in with Safari, so an
