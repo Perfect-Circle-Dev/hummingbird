@@ -62,7 +62,9 @@ a little, and wants to be able to follow and lightly edit the code. So:
   `email_change_confirm()`).
 - `src/layout.php`: the page frame. Link the stylesheet and script through `asset()`, which adds
   a version number so browsers fetch a changed file at once. `site_logo()` shows `public/logo.svg`, `.webp` or `.png` in
-  the header and as the tab icon when such a file exists.
+  the header when such a file exists. The browser-tab icon is the dancing bean,
+  `public/favicon.png` (64px), with `public/apple-touch-icon.png` (180px) for an iPhone's
+  "Add to Home Screen"; both were made from the picture Brent supplied on 2026-11-30.
 - `src/pages/*.php`: one function per page (`page_order`, `page_shares`, `page_organizer`).
   Organizer addresses: `/?a=organizer` months; `&view=members`; `&view=share-items`; `&view=email`; `&view=sent`; `&view=settings`;
   `&month=ID` that month's combined order; `&month=ID&view=report` report and payments;
@@ -377,9 +379,13 @@ Hummingbird cart link, the logo slot, nightly backups). All twelve items are bui
 
 Still open from that list:
 
-- The dancing bean logo file has not been supplied, and Brent is happy with the site without
-  it (2026-11-25). The slot stays: the header shows a logo as soon as a `logo.*` file is added
-  to `public/` (WebP preferred, per Brent's usual practice).
+- Brent supplied the dancing bean on 2026-11-30 and chose to use it as the browser-tab icon
+  and phone icon only, not in the header. The header slot stays: it shows a logo as soon as a
+  `logo.*` file is added to `public/` (WebP preferred, per Brent's usual practice).
+- Making the site an installable app (a PWA: manifest, service worker) was talked through on
+  2026-11-30 and put on hold by Brent until the site has run for a couple of months. The open
+  worry is iPhones, where an installed app does not share its sign-in with Safari, so an
+  emailed sign-in link would not sign the app in without a typed code.
 
 Brent tried the "Fill my Hummingbird cart" link from his wholesale login on 2026-11-25 and it
 works; the warning that used to sit beside it is gone.

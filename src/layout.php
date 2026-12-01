@@ -45,8 +45,11 @@ function page_start(string $title): void
 <title><?= e($title) ?> · <?= e(config('site_name')) ?></title>
 <link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('site.css')) ?>">
-<?php if ($logo): ?><link rel="icon" href="<?= e($logo['src']) ?>">
-<?php endif; ?></head>
+<?php // The dancing bean in the browser tab, and as the icon an iPhone uses for "Add to Home
+      // Screen". These two files are only icons: unlike logo.*, they put nothing in the header. ?>
+<link rel="icon" type="image/png" href="<?= e(asset('favicon.png')) ?>">
+<link rel="apple-touch-icon" href="<?= e(asset('apple-touch-icon.png')) ?>">
+</head>
 <body>
 <?php // The painted-tile strip. Its colours come from site.css, so it changes with light and dark. ?>
 <svg class="tiles" aria-hidden="true" focusable="false">
