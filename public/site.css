@@ -125,7 +125,7 @@ html { scroll-padding-top: 88px; --under-header: 53px; } /* --under-header: wher
    underneath (--head-full less --head-small), so the page below does not jump. If the
    header's contents change size, change those two numbers to match. */
 @media (min-width: 961px) {
-  .top { --head-full: 76px; --head-small: 53px; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); min-height: var(--head-full); }
+  .top { --head-full: 81px; --head-small: 53px; display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); min-height: var(--head-full); }
   .top .who { justify-self: end; }
   .top.stuck { min-height: var(--head-small); padding-top: 4px; padding-bottom: 4px; margin-bottom: calc(var(--head-full) - var(--head-small)); }
   .top.stuck .brand-tag { display: none; }

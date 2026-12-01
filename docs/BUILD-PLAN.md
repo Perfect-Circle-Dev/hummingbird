@@ -82,7 +82,7 @@ Hummingbird Wholesale, Eugene). Target: live for the December 2026 order.
 - [x] Deposits on a case of several jugs: one deposit for each container in the case
 - [x] Unsubscribe link and footer on group emails
 - [x] Fill-the-Hummingbird-cart link on the combined order (tried by Brent on 2026-11-25; it works)
-- [x] Group name on every page, the dancing bean as the browser-tab and phone icon, and a slot for a logo in the header
+- [x] Group name on every page, the dancing bean in the header, and as the browser-tab and phone icon
 - [x] The Talavera theme (`docs/THEME.md`): light and dark, larger text and buttons, fonts kept on the site
 - [x] Nightly jobs: catalog sync, share expiry, database backup (30 kept, one emailed weekly)
 - [x] Updates go live with the `Gitupdate` command on the server (the automatic two-minute check was switched off on 2026-11-25)
