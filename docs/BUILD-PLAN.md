@@ -87,7 +87,7 @@ Hummingbird Wholesale, Eugene). Target: live for the December 2026 order.
 - [x] The Talavera theme (`docs/THEME.md`): light and dark, larger text and buttons, fonts kept on the site
 - [x] Nightly jobs: catalog sync, share expiry, database backup (30 kept, one emailed weekly)
 - [x] Updates go live with the `Gitupdate` command on the server (the automatic two-minute check was switched off on 2026-11-25)
-- [x] Debian updates itself daily; email to the organizer when a restart is needed
+- [x] Debian updates itself daily and restarts the server at 4 am Pacific when an update needs it; email to the organizer if a restart is left waiting
 
 ## Waiting on
 

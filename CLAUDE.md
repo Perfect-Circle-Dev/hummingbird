@@ -327,6 +327,12 @@ a little, and wants to be able to follow and lightly edit the code. So:
   winter), backup 11:45, end-of-year tidy-up 12:30 (acts only on December 31), restart check 15:00,
   mail jobs every minute. (No automatic GitHub check any more.)
   A change to that schedule needs `sudo bash deploy/setup-auto.sh` run on the server again.
+- The server restarts itself only on a day when a Debian update needs it, at 12:00 UTC (4 am
+  Pacific in winter; Brent's choice, 2026-12-05). It is not a cron job: `setup-auto.sh` writes
+  `/etc/apt/apt.conf.d/52hummingbird-restart`, which tells Debian's own updater to do it
+  (`RESTART_AT` at the top of the script; empty switches it off). `bin/check-reboot.php`
+  still emails Brent at 15:00 if a restart is waiting, which now means the automatic one
+  did not happen.
 - Backups (`bin/backup.php`): nightly, gzipped, 30 kept in `data/backups/`, with the newest
   emailed to `admin_email` once a week. Sessions, sign-in links, queued emails and the text of
   logged emails are stripped from every copy. Restore steps are in README.md.

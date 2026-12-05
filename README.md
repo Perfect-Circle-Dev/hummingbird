@@ -63,8 +63,11 @@ After that:
   `Gitupdate` on the server: it says what is new, runs `deploy/update.sh` and shows the result.
   Work branches never deploy. The log is `/var/lib/hummingbird/deploy.log`. (The server can
   also check GitHub by itself every few minutes; that is switched off. See below.)
-- **Debian keeps itself up to date** with stable and security updates each day. It never
-  restarts by itself.
+- **Debian keeps itself up to date** with stable and security updates each day.
+- **The server restarts itself when an update needs it** (usually a new kernel), at 12:00 UTC,
+  which is 4 am Pacific in winter and 5 am in summer. On other days it does not restart. The
+  site is offline for about a minute. The time is `RESTART_AT` at the top of
+  `deploy/setup-auto.sh`; empty switches it off. `uptime -s` says when it last started.
 - **Queued emails go out every minute.** Group emails and pickup emails wait in a queue and
   `bin/mail-jobs.php` sends a few at a time, under the daily limit set on the Settings page.
   The same job sends the last-call reminder a day before a deadline, and share-expiry warnings.
@@ -76,8 +79,9 @@ After that:
   that year are archived and sent a note saying they can come back by emailing you. Organizers and
   anyone added since July are left alone, and you are emailed the list. To see who it would
   archive, any day: `sudo -u www-data php bin/yearly-archive.php --dry-run`.
-- **You get an email when a restart is needed** (usually a new kernel), with a reminder each
-  week until it is done. To restart: `sudo reboot`. The site is offline for about a minute.
+- **You get an email if a restart is still waiting** at 15:00 UTC, three hours after the
+  server should have restarted itself, with a reminder each week until it is done. To restart
+  by hand: `sudo reboot`.
 
 These notices go to `admin_email` in `config.php` (or `mail_from` if that line is missing).
 
