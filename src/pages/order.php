@@ -38,8 +38,22 @@ function page_order(array $member, bool $isPost): void
         } elseif ($open && $do === 'qty') {
             order_set_qty($order, $lineId, $qty);
         } elseif ($open && $do === 'submit') {
-            order_submit($order, $cycle);
-            redirect('/?a=order&sent=1');
+            // The note typed in "Order Note" goes to Brent by email and is not kept on the order.
+            $note = mb_substr(trim((string) ($_POST['note'] ?? '')), 0, ORDER_NOTE_MAX);
+            // An order that is already submitted and unchanged is not sent again: pressing
+            // "Order Submitted" only sends the note, if one was typed.
+            $alreadyIn = $order['status'] === 'submitted';
+            if (!$alreadyIn) {
+                order_submit($order, $cycle);
+            }
+            if ($note !== '') {
+                order_note_send($member, $cycle, $note);
+            }
+            if ($alreadyIn) {
+                // Back to the order itself, where "Note Sent" shows in the note box.
+                redirect('/?a=order' . ($note !== '' ? '&note=1' : '') . '#order');
+            }
+            redirect('/?a=order&sent=1' . ($note !== '' ? '&note=1' : ''));
         }
         redirect($back);
     }
@@ -202,10 +216,13 @@ function page_order(array $member, bool $isPost): void
     // One line of the sums under an order table (regular items, deposits, the amount due).
     // It is a row of the table itself, with the amount in the Total column, so that it lines
     // up with the line totals above it. The label sits under the three price columns.
-    $sumRow = function (string $label, int $cents, bool $due = false): void {
+    // $left is what goes in the space at the left of the row. Usually nothing is given and
+    // the space is an empty cell. The first row of this month's sums passes the "Order Note"
+    // cell, which is four rows tall, so the three rows under it pass '' (no cell of their own).
+    $sumRow = function (string $label, int $cents, bool $due = false, ?string $left = null): void {
         ?>
         <tr class="sum<?= $due ? ' due' : '' ?>" role="row">
-          <td class="wide-only" colspan="3" role="cell"></td>
+          <?= $left ?? '<td class="wide-only" colspan="3" role="cell"></td>' ?>
           <td class="sum-label" colspan="3" role="cell"><?= e($label) ?></td>
           <td class="money total" role="cell"><?= money($cents) ?></td>
         </tr>
@@ -301,10 +318,25 @@ function page_order(array $member, bool $isPost): void
               </tbody>
               <tfoot role="rowgroup">
               <?php
-              $sumRow('Regular items', $summary['items_cents']);
-              $sumRow('Container deposits', $summary['deposits_cents']);
-              $sumRow('Our part of filled shares', $summary['shares_cents']);
-              $sumRow($open ? 'Estimated due at pickup' : 'Due at pickup', $summary['due_cents'], true);
+              // "Order Note": a box at the left of the sums on a wide screen, and under the
+              // amount due on a narrow one (see site.css). It is sent with the submit button
+              // further down: form="submit-order" ties the box to that form. After a note
+              // has gone, "Note Sent" sits in the middle of the empty box until the member
+              // starts typing another (the placeholder of one space is how the CSS can tell
+              // the box is empty).
+              $noteCell = null;
+              if ($open) {
+                  $noteCell = '<td class="note-cell" colspan="3" rowspan="4" role="cell">'
+                      . '<label for="order-note">Order Note (Gets sent to Brent)</label>'
+                      . '<div class="note-box"><textarea id="order-note" name="note" form="submit-order" rows="3" maxlength="' . ORDER_NOTE_MAX . '" placeholder=" "></textarea>'
+                      . (isset($_GET['note']) ? '<p class="note-sent" role="status">Note Sent</p>' : '')
+                      . '</div></td>';
+              }
+              $below = $open ? '' : null;
+              $sumRow('Regular items', $summary['items_cents'], false, $noteCell);
+              $sumRow('Container deposits', $summary['deposits_cents'], false, $below);
+              $sumRow('Our part of filled shares', $summary['shares_cents'], false, $below);
+              $sumRow($open ? 'Estimated due at pickup' : 'Due at pickup', $summary['due_cents'], true, $below);
               ?>
               </tfoot>
             </table>
@@ -314,9 +346,12 @@ function page_order(array $member, bool $isPost): void
           <?php endif; ?>
           <?php endif; ?>
           <?php if ($open): ?>
-          <form method="post" action="/?a=order" class="row end">
+          <form method="post" action="/?a=order" class="row end" id="submit-order">
             <?= csrf_field() ?>
-            <?php // Three cases: submitted; submitted and changed since; never submitted. ?>
+            <?php // Three cases: submitted; submitted and changed since; never submitted.
+                  // The button's wording follows them (Brent, 2026-12-05).
+                  $submitWord = $order['status'] === 'submitted' ? 'Order Submitted'
+                      : ($order['submitted_at'] ? 'Update Order' : 'Submit my order'); ?>
             <p class="note grow"><?php if ($order['status'] === 'submitted'): ?>
                 Submitted <?= e(fmt_local($order['submitted_at'])) ?>. If you change anything, submit again.
               <?php elseif ($order['submitted_at']): ?>
@@ -326,7 +361,7 @@ function page_order(array $member, bool $isPost): void
               <?php endif; ?></p>
             <?php // Leads to the list at the foot of My household. ?>
             <a class="text-link" href="/?a=household&amp;show=orders#previous-orders">Previous orders</a>
-            <button class="btn" name="do" value="submit">Submit my order</button>
+            <button class="btn" name="do" value="submit"><?= $submitWord ?></button>
           </form>
           <?php endif; ?>
         </div>

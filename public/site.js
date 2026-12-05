@@ -235,7 +235,7 @@
     var button = event.submitter;
     if (form.getAttribute('action') !== '/?a=order' || (form.getAttribute('method') || '').toLowerCase() !== 'post') return;
     // Left to the browser: an older browser that can't say which button was pressed, a form
-    // that has already failed once here, and "Submit my order", which reloads to show its message.
+    // that has already failed once here, and the submit button ("Submit my order", "Update Order"), which reloads to show its message.
     if (!button || form.getAttribute('data-plain') || (button.name === 'do' && button.value === 'submit')) return;
 
     event.preventDefault();
@@ -272,11 +272,17 @@
           window.location.reload(); // not the order page: most likely signed out
           return;
         }
+        // A note being typed in "Order Note" is inside a part that is about to be replaced,
+        // so it is kept here and put back afterwards.
+        var note = document.getElementById('order-note');
+        var typed = note ? note.value : '';
         regions.forEach(function (id) {
           var now = document.getElementById(id);
           var next = fresh.getElementById(id);
           if (now && next) now.innerHTML = next.innerHTML;
         });
+        note = document.getElementById('order-note');
+        if (note && typed) note.value = typed;
         var same = findAgain(mark);
         if (same) {
           same.focus({ preventScroll: true });

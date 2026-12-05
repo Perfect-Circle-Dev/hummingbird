@@ -203,6 +203,16 @@ a little, and wants to be able to follow and lightly edit the code. So:
   the queue above it and a search by name, address or subject. Read only. The secret part of
   any sign-in, unsubscribe or confirm link is hidden (`email_text_for_show()`), so the page
   can't be used to sign in as a member; keep that if the page is changed.
+- The submit button on My order says where the order stands (Brent, 2026-12-05): "Submit my
+  order" before the first submit, "Order Submitted" once it is in, "Update Order" when it has
+  been changed since. Pressing "Order Submitted" sends no second summary.
+- "Order Note (Gets sent to Brent)" on My order, shown while the month is open and the order
+  has something on it: a box at the left of the sums on a wide screen (a cell four rows tall
+  in the table's `<tfoot>`) and under the amount due on a narrow one, where the foot of the
+  table is a grid so the cell can be moved last. It is sent with the submit button
+  (`form="submit-order"`), by `order_note_send()`, to `admin_email` only, and is not stored on
+  the order. Afterwards the box is empty with "Note Sent" in its middle (`&note=1`).
+  `site.js` keeps a half-typed note when plus, minus or Add redraws the order.
 - On My order, "(share)" after a shared item's name is a link (`.share-link`, coloured, no
   underline) to that card on Share items; each card there has `id="share-ID"`.
 - Members see the share page as "Share items". The code and these notes still say shares and

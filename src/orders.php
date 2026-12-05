@@ -503,6 +503,26 @@ function order_submit(array $order, array $cycle): void
     email_household((int) $order['household_id'], "Hummingbird order received for {$cycle['label']}", $body);
 }
 
+/** The longest note a member can send with an order, in characters. */
+const ORDER_NOTE_MAX = 1000;
+
+/**
+ * Emails the note a member typed in "Order Note" on My order to Brent (admin_email in
+ * config.php). It goes at once and is not stored on the order; like every email it is
+ * listed under Sent emails. $member is the person who pressed the button.
+ */
+function order_note_send(array $member, array $cycle, string $note): void
+{
+    $household = (string) q('SELECT name FROM households WHERE id = ?', [$member['household_id']])->fetchColumn();
+    $who = $member['name'] . ' (' . $household . ')';
+    $body = "$who sent this note with their " . cycle_month_name($cycle) . " Hummingbird order:\n\n"
+        . $note . "\n\n"
+        . "To reply, write to " . $member['email'] . "\n\n"
+        . "Their order is on the report:\n\n"
+        . config('base_url') . '/?a=organizer&month=' . (int) $cycle['id'] . "&view=report\n";
+    send_email(admin_email(), "Order note from $household for {$cycle['label']}", $body);
+}
+
 /**
  * An order written out as plain text for an email: each item, each share part, then the totals.
  * The two labels differ by reader: "Your part of filled shares" to a member, plainer for the organizer.

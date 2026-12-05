@@ -354,7 +354,15 @@ table.order tr.due td { font-size: 17px; font-weight: 700; }
   table.order tr.sum:first-child td { padding-top: 10px; }
   table.order tr.due td { padding-top: 8px; }
   table.order tr.due td.sum-label, table.order tr.due td.total { border-top: 1px solid var(--line); }
+  /* "Order Note" fills the space at the left of the sums, four rows tall. */
+  table.order tr.sum td.note-cell { vertical-align: top; padding: 10px 32px 3px 10px; }
 }
+/* The note box. After a note is sent, "Note Sent" sits in the middle of the empty box; it
+   steps aside as soon as the box is clicked into or has text in it. */
+.note-box { position: relative; }
+.note-box textarea { display: block; resize: vertical; }
+.note-sent { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; font-weight: 700; color: var(--muted); pointer-events: none; }
+.note-box textarea:focus + .note-sent, .note-box textarea:not(:placeholder-shown) + .note-sent { display: none; }
 /* The size, repeated beside the item number: shown only in that three-column layout. */
 .narrow-only { display: none; }
 th { text-align: left; font-size: 15px; line-height: 1.4; font-weight: 400; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
@@ -397,12 +405,19 @@ td.center { min-width: 160px; }
   table.order td.total { grid-column: 3; grid-row: 2; }
   table.order .money.total { min-width: 0; text-align: right; }
   table.order .qty { gap: 0; }
-  /* The sums: the label at the left, the amount at the right-hand edge under the line totals. */
-  table.order tr.sum { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; border-bottom: 0; }
-  table.order tr.sum:first-child { padding-top: 10px; }
-  table.order tr.due { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+  /* The sums: the label at the left, the amount at the right-hand edge under the line totals.
+     The foot of the table is a grid of two columns and its rows step aside ("contents"), so
+     that their cells are placed by the grid itself. That is what lets "Order Note", which
+     is written in the first row, be moved to the bottom, under the amount due ("order"). */
+  table.order tfoot { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  table.order tr.sum { display: contents; }
+  table.order tr.sum td { grid-column: auto; grid-row: auto; padding: 3px 0; }
+  table.order tr.sum td.total { padding-left: 16px; }
+  table.order tr.sum:first-child td { padding-top: 10px; }
+  table.order tr.due td { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
   /* When the amount due is the only sum, the line under the last item is rule enough. */
-  table.order tr.due:first-child { margin-top: 0; border-top: 0; }
+  table.order tr.due:first-child td { margin-top: 0; border-top: 0; }
+  table.order tr.sum td.note-cell { grid-column: 1 / -1; order: 1; padding-top: 16px; }
 }
 
 /* ---- Share items ---- */

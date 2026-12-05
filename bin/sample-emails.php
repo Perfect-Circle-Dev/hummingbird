@@ -184,6 +184,9 @@ foreach ([$oats, $oats, $beans, $oil] as $variantId) {
 order_submit($order($rosa), $cycle);
 take('Order received',
     'A member presses "Submit my order".', 'Everyone in that household.', 'order received', $rosa['email']);
+order_note_send($rosa, $cycle, 'This is where the member\'s note appears: "Could you set my order aside? I can\'t pick up until Thursday."');
+take('Order note',
+    'A member types in "Order Note" on My order and presses the submit button.', 'Brent only (admin_email).', 'Order note', admin_email());
 foreach ([$oats, $syrup] as $variantId) {
     order_add($order($priya), $variantId, (int) $priya['id']);
 }
