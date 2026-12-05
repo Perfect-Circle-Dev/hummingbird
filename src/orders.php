@@ -486,8 +486,21 @@ function household_past_orders(int $householdId): array
     return $past;
 }
 
-/** Marks the order submitted and emails a summary to everyone in the household. */
-function order_submit(array $order, array $cycle): void
+/**
+ * Whether "Submit my order" may be pressed: there is something on the order, or it has been
+ * submitted before. The second part lets a household that submitted and then took
+ * everything off send that change in. $summary is order_summary($order).
+ */
+function order_can_submit(array $order, array $summary): bool
+{
+    return $summary['lines'] || $summary['shares'] || !empty($order['submitted_at']);
+}
+
+/**
+ * Marks the order submitted and emails a summary to everyone in the household. $note is
+ * what the member typed in "Order Note", repeated in the email so they have a copy.
+ */
+function order_submit(array $order, array $cycle, string $note = ''): void
 {
     q("UPDATE orders SET status = 'submitted', submitted_at = ?, updated_at = ? WHERE id = ?",
         [now_utc(), now_utc(), $order['id']]);
@@ -496,6 +509,7 @@ function order_submit(array $order, array $cycle): void
         . "Thanks for the order! I will send you an email with your final total once I've placed our order "
         . "with Hummingbird and they've confirmed that everything is in stock.\n\n"
         . order_text(order_summary($order), 'Estimated total', 'Share items') . "\n"
+        . ($note !== '' ? "Your note to Brent:\n\n" . $note . "\n\n" : '')
         . "If you need to, you can change your order until " . fmt_time_short($cycle['due_at']) . " on "
         . fmt_local($cycle['due_at'], 'l') . " with this link:\n\n"
         . config('base_url') . "/?a=order\n\n"

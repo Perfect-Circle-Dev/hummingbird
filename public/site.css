@@ -224,6 +224,7 @@ input.price { width: 110px; }
 button { font: inherit; cursor: pointer; }
 .btn { min-height: 48px; padding: 0 18px; border: 0; border-radius: 10px; background: var(--primary); color: var(--on-primary); font-weight: 700; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }   /* "Submit my order" with nothing on the order */
 .btn.accent { background: var(--accent); color: var(--on-accent); }           /* the share claim button */
 .btn.quiet { background: none; color: var(--ink); border: 2px solid var(--primary); }  /* a second, quieter choice */
 .btn.small { padding: 0 12px; font-size: 15px; }

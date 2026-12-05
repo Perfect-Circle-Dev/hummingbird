@@ -43,8 +43,13 @@ function page_order(array $member, bool $isPost): void
             // An order that is already submitted and unchanged is not sent again: pressing
             // "Order Submitted" only sends the note, if one was typed.
             $alreadyIn = $order['status'] === 'submitted';
+            // An empty order that was never submitted can't be sent. The button is switched
+            // off for it on the page; this is the same rule for a press that gets here anyway.
+            if (!order_can_submit($order, order_summary($order))) {
+                redirect($back);
+            }
             if (!$alreadyIn) {
-                order_submit($order, $cycle);
+                order_submit($order, $cycle, $note);
             }
             if ($note !== '') {
                 order_note_send($member, $cycle, $note);
@@ -361,7 +366,9 @@ function page_order(array $member, bool $isPost): void
               <?php endif; ?></p>
             <?php // Leads to the list at the foot of My household. ?>
             <a class="text-link" href="/?a=household&amp;show=orders#previous-orders">Previous orders</a>
-            <button class="btn" name="do" value="submit"><?= $submitWord ?></button>
+            <?php // Switched off until something is on the order. An order that was submitted
+                  // and then emptied can still be sent, as "Update Order", so Brent hears of it. ?>
+            <button class="btn" name="do" value="submit"<?= order_can_submit($order, $summary) ? '' : ' disabled' ?>><?= $submitWord ?></button>
           </form>
           <?php endif; ?>
         </div>
