@@ -486,8 +486,21 @@ function household_past_orders(int $householdId): array
     return $past;
 }
 
-/** Marks the order submitted and emails a summary to everyone in the household. */
-function order_submit(array $order, array $cycle): void
+/**
+ * Whether "Submit my order" may be pressed: there is something on the order, or it has been
+ * submitted before. The second part lets a household that submitted and then took
+ * everything off send that change in. $summary is order_summary($order).
+ */
+function order_can_submit(array $order, array $summary): bool
+{
+    return $summary['lines'] || $summary['shares'] || !empty($order['submitted_at']);
+}
+
+/**
+ * Marks the order submitted and emails a summary to everyone in the household. $note is
+ * what the member typed in "Order Note", repeated in the email so they have a copy.
+ */
+function order_submit(array $order, array $cycle, string $note = ''): void
 {
     q("UPDATE orders SET status = 'submitted', submitted_at = ?, updated_at = ? WHERE id = ?",
         [now_utc(), now_utc(), $order['id']]);
@@ -496,11 +509,32 @@ function order_submit(array $order, array $cycle): void
         . "Thanks for the order! I will send you an email with your final total once I've placed our order "
         . "with Hummingbird and they've confirmed that everything is in stock.\n\n"
         . order_text(order_summary($order), 'Estimated total', 'Share items') . "\n"
+        . ($note !== '' ? "Your note to Brent:\n\n" . $note . "\n\n" : '')
         . "If you need to, you can change your order until " . fmt_time_short($cycle['due_at']) . " on "
         . fmt_local($cycle['due_at'], 'l') . " with this link:\n\n"
         . config('base_url') . "/?a=order\n\n"
         . "If you make changes, hit the submit button again to get an updated summary.\n";
     email_household((int) $order['household_id'], "Hummingbird order received for {$cycle['label']}", $body);
+}
+
+/** The longest note a member can send with an order, in characters. */
+const ORDER_NOTE_MAX = 1000;
+
+/**
+ * Emails the note a member typed in "Order Note" on My order to Brent (admin_email in
+ * config.php). It goes at once and is not stored on the order; like every email it is
+ * listed under Sent emails. $member is the person who pressed the button.
+ */
+function order_note_send(array $member, array $cycle, string $note): void
+{
+    $household = (string) q('SELECT name FROM households WHERE id = ?', [$member['household_id']])->fetchColumn();
+    $who = $member['name'] . ' (' . $household . ')';
+    $body = "$who sent this note with their " . cycle_month_name($cycle) . " Hummingbird order:\n\n"
+        . $note . "\n\n"
+        . "To reply, write to " . $member['email'] . "\n\n"
+        . "Their order is on the report:\n\n"
+        . config('base_url') . '/?a=organizer&month=' . (int) $cycle['id'] . "&view=report\n";
+    send_email(admin_email(), "Order note from $household for {$cycle['label']}", $body);
 }
 
 /**
