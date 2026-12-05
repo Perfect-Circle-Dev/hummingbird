@@ -1,6 +1,8 @@
 <?php
 // Emails the organizer when Debian has installed an update that only takes effect
-// after a restart (usually a new kernel). Cron runs this each morning.
+// after a restart (usually a new kernel). Cron runs this each morning, three hours after
+// the time the server restarts itself for such updates (RESTART_AT in deploy/setup-auto.sh),
+// so the email goes only when that restart did not happen.
 // One email per pending restart, then a reminder each week until it is done.
 //   php bin/check-reboot.php
 //   php bin/check-reboot.php --flag=some/file     (for testing without a real pending restart)
@@ -37,7 +39,11 @@ $packages = is_file($flag . '.pkgs')
 $body = "Debian has installed updates on the " . config('site_name') . " server (" . gethostname() . ") "
     . "that only take effect after a restart.\n\n"
     . ($packages ? "Waiting for the restart:\n  " . implode("\n  ", $packages) . "\n\n" : '')
-    . "To restart, sign in to the server and run:\n  sudo reboot\n\n"
+    . "The server normally restarts itself for these at 4 am Pacific, so this email means that "
+    . "has not happened. If the updates were installed by hand today, it will restart tomorrow "
+    . "morning and there is nothing to do. If this email comes a second time, the automatic "
+    . "restart is not working.\n\n"
+    . "To restart by hand, sign in to the server and run:\n  sudo reboot\n\n"
     . "The site is offline for about a minute while it restarts. Any time works except when "
     . "members are likely to be ordering, such as the evening of a deadline.\n\n"
     . "This reminder repeats every " . REMINDER_DAYS . " days until the server has been restarted.\n";

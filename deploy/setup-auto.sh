@@ -4,8 +4,9 @@
 # Safe to run again.
 #
 #   1. Debian installs its own stable and security updates every day.
-#      It never restarts the server by itself.
-#   2. The organizer gets an email when an update needs a restart (usually a new kernel).
+#   2. When one of them needs a restart to take effect (usually a new kernel), the server
+#      restarts itself at RESTART_AT below. On other days it does not restart.
+#      The organizer gets an email only if a restart is still waiting later that morning.
 #   3. The "Gitupdate" command: type it on the server to bring the site up to date with
 #      the main branch on GitHub. This is how changes go live.
 #   4. If CHECK_EVERY_MINUTES below is set above 0, the server also checks GitHub by itself
@@ -19,6 +20,13 @@ set -euo pipefail
 # types "Gitupdate" on the server. After changing this, run this script again.
 # Switched off on 2026-11-25, once the site was stable: updates now go live with Gitupdate.
 CHECK_EVERY_MINUTES=0
+
+# When the server restarts itself, on a day when an update needs it. The server's clock is
+# UTC: 12:00 is 4 am Pacific in winter and 5 am in summer, after the nightly catalog refresh
+# and backup. The site is offline for about a minute. Leave it empty (RESTART_AT="") to
+# switch automatic restarts off; a restart is then done by hand with "sudo reboot".
+# After changing this, run this script again.
+RESTART_AT="12:00"
 
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
@@ -47,6 +55,24 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT
 systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
+
+echo "==> Restart when an update needs it"
+# Debian's updater can restart the server itself. After its daily run it looks for the
+# file /var/run/reboot-required, which an update leaves behind when it needs a restart,
+# and if it is there books a restart for the time given. No file, no restart.
+# The name starts with 52 so that it is read after Debian's own 50unattended-upgrades.
+RESTART_CONF=/etc/apt/apt.conf.d/52hummingbird-restart
+if [ -n "$RESTART_AT" ]; then
+    cat > "$RESTART_CONF" <<APT
+// Written by deploy/setup-auto.sh of the Holy Frijoles site. Change RESTART_AT there.
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-Time "$RESTART_AT";
+APT
+    echo "    On a day when an update needs it, the server restarts at $RESTART_AT UTC."
+else
+    rm -f "$RESTART_CONF"
+    echo "    Automatic restarts are off. Restart by hand with: sudo reboot"
+fi
 
 echo "==> Folder for the update log"
 install -d -o "$OWNER" -g "$(id -gn "$OWNER")" -m 755 /var/lib/hummingbird
@@ -82,7 +108,8 @@ echo "==> Scheduled jobs"
     echo "# Each night, the end-of-year tidy-up of the member list. It does nothing except on"
     echo "# December 31 (or the first week of January, to catch up if the server was off)."
     echo "30 12 * * * www-data php $APP_DIR/bin/yearly-archive.php >> /var/log/hummingbird-sync.log 2>&1"
-    echo "# Each morning, email the organizer if Debian is waiting for a restart."
+    echo "# Each morning, email the organizer if Debian is waiting for a restart. This is three"
+    echo "# hours after the server's own restart time, so an email means that did not happen."
     echo "0 15 * * * www-data php $APP_DIR/bin/check-reboot.php >> /var/log/hummingbird-sync.log 2>&1"
     echo "# Every minute: send emails waiting in the queue, and the ones the site sends by"
     echo "# itself (last call before a deadline, share-expiry warnings)."
@@ -169,4 +196,6 @@ Useful to know:
   Check GitHub now:      Gitupdate
   How often it checks:   CHECK_EVERY_MINUTES at the top of deploy/setup-auto.sh (0 = only by hand)
   Is a restart pending?  sudo -u www-data php $APP_DIR/bin/check-reboot.php
+  Automatic restarts:    RESTART_AT at the top of deploy/setup-auto.sh ("" = only by hand)
+  When it last started:  uptime -s
 DONE
