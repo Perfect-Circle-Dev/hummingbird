@@ -1,6 +1,6 @@
 <?php
 // The site's background email work. Cron runs this every minute (deploy/setup-auto.sh):
-//   1. queues the emails the site sends by itself (last call, share-expiry warnings)
+//   1. queues the emails the site sends by itself (time to order, last call, share-expiry warnings)
 //   2. sends what is waiting in the queue, a few at a time, under the daily limit
 // It prints a line only when it did something, so the log stays short.
 //   php bin/mail-jobs.php
@@ -22,7 +22,7 @@ $queued = automatic_mailings();
 $sent = queue_send();
 $waiting = queue_waiting()['count'];
 
-if ($queued['last_call'] || $queued['share_warnings'] || $sent) {
-    echo date('Y-m-d H:i:s') . " mail: queued {$queued['last_call']} last-call and {$queued['share_warnings']} share-warning emails; "
+if ($queued['time_to_order'] || $queued['last_call'] || $queued['share_warnings'] || $sent) {
+    echo date('Y-m-d H:i:s') . " mail: queued {$queued['time_to_order']} time-to-order, {$queued['last_call']} last-call and {$queued['share_warnings']} share-warning emails; "
         . "sent $sent; $waiting still waiting.\n";
 }

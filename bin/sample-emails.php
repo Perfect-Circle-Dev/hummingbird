@@ -172,11 +172,15 @@ next_cycle();
 cycle_open($label, local_to_utc($due->format('Y-m-d'), '19:00'), $pickup->format('Y-m-d'));
 $cycle = current_cycle();
 $cycleId = (int) $cycle['id'];
+month_open_queue($cycle);
+take('The month is open',
+    'An organizer opens a month, five days or more before its deadline.',
+    'Every active member who has not unsubscribed.', 'is open for orders', $rosa['email']);
 $almondShare = share_start($almonds, (int) $priya['id'], 10);   // 10 of 25 lb, so it shows as open
 share_set_claim($almondShare, (int) $rosa['id'], 5);
-time_to_order_queue($cycle, 'This is where your own note appears, if you type one when you press the button. Leave the box empty and this paragraph is left out.');
+time_to_order_queue($cycle, 'This is where your own note appears, if you saved one on the open month\'s page. Leave the box empty and this paragraph is left out.');
 take('Time to order',
-    'An organizer presses "Email everyone: time to order" on an open month.',
+    'By itself, five days before the deadline of an open month. Sooner if an organizer presses "Send time to order now", or opens a month inside those five days.',
     'Every active member who has not unsubscribed.', 'time to order', $rosa['email']);
 
 // ---- 4. Order received ----

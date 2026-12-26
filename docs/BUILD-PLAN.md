@@ -77,6 +77,7 @@ Hummingbird Wholesale, Eugene). Target: live for the December 2026 order.
 - [x] Organizer: Shares page, to change the amounts on any share item or delete it, with an email to the people on it
 - [x] "(share)" on My order links to that item on Share items
 - [x] PayPal as a way to pay: in the payment emails with a PayPal.Me link, a PayPal paid button, and the name on the Settings page
+- [x] Opening a month emails everyone that it is open; "time to order" goes out by itself 5 days before the deadline, with a note saved ahead
 - [x] "Pickup day" on the month's form: a date, filled in as two days after the deadline
 - [x] "Unfinished" flags only while a month is open; none once it is locked
 - [x] Past due: closing a month emails households not marked paid, they see a reminder on My order and the home page, and the organizer has a "Past Due" list on the Months page and the month's report

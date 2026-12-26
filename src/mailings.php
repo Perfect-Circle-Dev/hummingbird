@@ -6,6 +6,8 @@ declare(strict_types=1);
 // A month's sign-in link really stops working when the month is locked. This many days
 // is only a backstop, in case a month is left open for a very long time.
 const MONTH_LINK_DAYS = 60;
+const TIME_TO_ORDER_DAYS = 5;      // how long before the deadline "time to order" goes out by itself
+const TIME_TO_ORDER_DAYS_WORD = 'five'; // the same number in words, for the "month is open" email
 const LAST_CALL_HOURS = 24;        // how long before the deadline the last call goes out
 const SHARE_WARNING_DAYS = 7;      // how long before a share expires its people are warned
 
@@ -116,7 +118,71 @@ function household_order_state(int $cycleId, int $householdId): array
     return ['items' => (int) ($row['line_count'] ?? 0), 'submitted' => !empty($row['submitted_at'])];
 }
 
+// ---- "The month is open" ----
+
+/**
+ * The short email that goes to everyone when the organizer opens a month. The wording is
+ * Brent's (2026-12-26). $link is that member's own sign-in link, on a line of its own
+ * because these emails are plain text and words can't be made into a link.
+ */
+function month_open_text(array $cycle, array $member, string $link): string
+{
+    return "Hi " . first_name($member) . ",\n\n"
+        . cycle_month_name($cycle) . " is now open for orders on our Hummingbird site:\n\n"
+        . "$link\n\n"
+        . "You can add items whenever you like. I'll send out a reminder email about "
+        . TIME_TO_ORDER_DAYS_WORD . " days before the order deadline.\n\n"
+        . "Have a great day!\n\n"
+        . "Brent\n";
+}
+
+/** Queues the "month is open" email to every member who gets group emails. Returns how many. */
+function month_open_queue(array $cycle): int
+{
+    $members = group_recipients();
+    foreach ($members as $m) {
+        $link = month_login_link((int) $m['id'], (int) $cycle['id']);
+        queue_group_email($m, config('site_name') . ": {$cycle['label']} is open for orders",
+            month_open_text($cycle, $m, $link));
+    }
+    return count($members);
+}
+
+/**
+ * What opening a month sends (Brent, 2026-12-26). Normally the short "month is open" email,
+ * with "time to order" following by itself five days before the deadline. A month opened
+ * inside those five days gets "time to order" straight away and no opening email, so members
+ * get one email and not two. Returns 'open' or 'time_to_order', whichever was sent.
+ */
+function month_opened_emails(array $cycle): string
+{
+    if (time_to_order_due($cycle)) {
+        time_to_order_queue($cycle, (string) ($cycle['order_note'] ?? ''));
+        return 'time_to_order';
+    }
+    month_open_queue($cycle);
+    return 'open';
+}
+
 // ---- "Time to order" ----
+
+/** When "time to order" goes out by itself (a UTC string, like the deadline itself). */
+function time_to_order_time(array $cycle): string
+{
+    return gmdate('Y-m-d H:i:s', strtotime($cycle['due_at'] . ' UTC') - TIME_TO_ORDER_DAYS * 86400);
+}
+
+/**
+ * Is it time for "time to order" to go out by itself? Yes, once, in the five days before
+ * the deadline of an open month, and only if it has not been sent for that month already
+ * (the organizer can send it earlier by hand, and then it is not repeated).
+ */
+function time_to_order_due(array $cycle): bool
+{
+    $now = now_utc();
+    return $cycle['status'] === 'open' && $cycle['order_emailed_at'] === null
+        && $now >= time_to_order_time($cycle) && $now < $cycle['due_at'];
+}
 
 /** Shares on the board that still have room, one per line, for the "time to order" email. */
 function open_shares_text(): string
@@ -349,6 +415,9 @@ function automatic_mailings(): array
 {
     $cycle = current_cycle();
     return [
+        // Five days before the deadline, with the note the organizer saved for it (if any).
+        'time_to_order' => $cycle && time_to_order_due($cycle)
+            ? time_to_order_queue($cycle, (string) ($cycle['order_note'] ?? '')) : 0,
         'last_call' => $cycle && last_call_due($cycle) ? last_call_queue($cycle) : 0,
         'share_warnings' => share_expiry_warnings(),
     ];
