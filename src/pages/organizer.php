@@ -6,7 +6,9 @@ declare(strict_types=1);
 // Sentences shown after a button is pressed. The address carries only the short
 // word on the left, so nobody can make the page show text of their own.
 const ORGANIZER_DONE = [
-    'opened' => 'The month is open and members can order. When you are ready, send the "time to order" email from the box below.',
+    'opened' => 'The month is open and members can order. Everyone is being emailed that it is open. The "time to order" email goes out by itself five days before the deadline; you can add a note to it in the box below.',
+    'opened_late' => 'The month is open and members can order. The deadline is less than five days away, so the "time to order" email is going out now.',
+    'note_saved' => 'Your note is saved. It will be at the top of the "time to order" email.',
     'order_emailed' => 'The "time to order" email is on its way. Emails go out a few at a time over the next few minutes.',
     'saved'  => 'Saved.',
     'locked' => 'The month is locked. Prices are fixed and every fully claimed share is on the order. The report has been emailed to the organizers.',
@@ -146,6 +148,16 @@ function page_organizer(array $member, bool $isPost): void
             time_to_order_queue($cycle, (string) ($_POST['note'] ?? ''));
             redirect('/?a=organizer&done=order_emailed');
         }
+        if ($do === 'order_note') {
+            // "Save note": kept for the "time to order" email that goes out by itself.
+            $cycle = find_cycle($cycleId);
+            if (!$cycle || $cycle['status'] !== 'open') {
+                redirect('/?a=organizer&problem=not_open_email');
+            }
+            $text = str_replace(["\r\n", "\r"], "\n", trim((string) ($_POST['note'] ?? '')));
+            q('UPDATE cycles SET order_note = ? WHERE id = ?', [$text !== '' ? $text : null, $cycleId]);
+            redirect('/?a=organizer&done=note_saved');
+        }
 
         if ($do === 'stock') {
             // Out-of-stock ticks and corrected prices from the combined order page.
@@ -167,6 +179,11 @@ function page_organizer(array $member, bool $isPost): void
         if ($do === 'open') {
             $problem = cycle_open($label, $due, $pickupDate);
             $done = 'opened';
+            if (!$problem) {
+                // Everyone is told the month is open; or, inside five days of the deadline,
+                // sent "time to order" at once (see month_opened_emails()).
+                $done = month_opened_emails(current_cycle()) === 'time_to_order' ? 'opened_late' : 'opened';
+            }
         } elseif ($do === 'save') {
             $problem = cycle_update($cycleId, $label, $due, $pickupDate);
             $done = 'saved';
@@ -972,16 +989,23 @@ function organizer_month_emails(array $cycle): void
     $count = count(group_recipients());
     $off = (int) q('SELECT COUNT(*) FROM members WHERE active = 1 AND email_opt_out = 1')->fetchColumn();
     // A sample of the email, written as it would be for the organizer looking at this page.
-    $sample = time_to_order_text($cycle, current_member(), '(your note goes here)', '(their own sign-in link)')
+    // The note saved for the email that goes out by itself, if the organizer has typed one.
+    $note = (string) ($cycle['order_note'] ?? '');
+    $sample = time_to_order_text($cycle, current_member(), $note !== '' ? $note : '(your note goes here)', '(their own sign-in link)')
         . group_footer('(their own unsubscribe link)');
     ?>
     <form method="post" action="/?a=organizer" class="stack step">
       <?= csrf_field() ?>
       <input type="hidden" name="cycle_id" value="<?= (int) $cycle['id'] ?>">
       <h3>The "time to order" email</h3>
+      <?php if (!$cycle['order_emailed_at']): ?>
+        <p class="note"><?= now_utc() < time_to_order_time($cycle)
+            ? 'Goes out by itself on ' . e(fmt_local(time_to_order_time($cycle))) . ', ' . TIME_TO_ORDER_DAYS . ' days before the deadline, with your note below at the top. Or send it now with the button.'
+            : 'Goes out by itself within the next minute or two, with your note below at the top.' ?></p>
+      <?php endif; ?>
       <div>
         <label for="note">A note from you, for the top of the email (optional)</label>
-        <textarea id="note" name="note" rows="3"></textarea>
+        <textarea id="note" name="note" rows="3"><?= e($note) ?></textarea>
       </div>
       <p class="note">Goes to <?= $count ?> <?= $count === 1 ? 'member' : 'members' ?><?= $off ? ' (' . $off . ' ' . ($off === 1 ? 'has' : 'have') . ' turned group emails off)' : '' ?>.
         After your note it gives the deadline, the pickup note, each person's own sign-in link, and the shares still looking for takers. The sign-in link works until you close the month, so members can use the same email to see their confirmed order.</p>
@@ -993,7 +1017,14 @@ function organizer_month_emails(array $cycle): void
         <p class="note">Sent <?= e(fmt_local($cycle['order_emailed_at'])) ?>.</p>
         <label class="check"><input type="checkbox" name="sure" value="1" required> Send it to everyone again</label>
       <?php endif; ?>
-      <div><button class="btn" name="do" value="time_to_order">Send "time to order"</button></div>
+      <div class="row">
+        <?php if (!$cycle['order_emailed_at']): ?>
+          <button class="btn" name="do" value="order_note">Save note</button>
+          <button class="btn quiet" name="do" value="time_to_order">Send "time to order" now</button>
+        <?php else: ?>
+          <button class="btn" name="do" value="time_to_order">Send "time to order"</button>
+        <?php endif; ?>
+      </div>
     </form>
     <div class="stack step">
       <h3>Last call</h3>

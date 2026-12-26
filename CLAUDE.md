@@ -289,6 +289,15 @@ a little, and wants to be able to follow and lightly edit the code. So:
   household has not submitted) and the share-expiry warning (automatic, 7 days before, to the
   people on an unfilled share). Each ends with `group_footer()` and the member's own
   unsubscribe link.
+- Opening a month emails everyone (Brent, 2026-12-26): the short "month is open" email
+  (`month_open_text()`, his wording, with each member's own sign-in link), and "time to order"
+  then goes out by itself 5 days before the deadline (`TIME_TO_ORDER_DAYS`,
+  `time_to_order_due()`, run by `automatic_mailings()` every minute). It goes once: if the
+  organizer has already sent it by hand ("Send time to order now"), it is not repeated. A
+  month opened inside those 5 days gets "time to order" at once and no opening email
+  (`month_opened_emails()`). The organizer's note for the top of it is typed on the open
+  month's page and kept in `cycles.order_note` ("Save note") until the email goes. Opening a
+  month from the command line (`bin/open-cycle.php`) sends no opening email.
 - "Email everyone" (`/?a=organizer&view=email`, `organizer_email()`): the organizer writes a
   subject and a message and it is queued to the same people as the other group emails
   (`notice_queue()` in `src/mailings.php`). It goes out exactly as typed, with no greeting
