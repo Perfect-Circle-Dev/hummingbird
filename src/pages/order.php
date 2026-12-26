@@ -235,6 +235,8 @@ function page_order(array $member, bool $isPost): void
     };
 
     page_start('My order');
+    // A closed month this household has not been marked paid for: a reminder until it is.
+    past_due_notices($householdId);
     if (!$cycle) {
         echo '<div class="card"><h1>My order</h1><p>No order is open right now. You\'ll get an email when the next one opens. Until then, anything you add is saved for it, and you can set up your favorites.</p></div>';
     } elseif (!$open) {

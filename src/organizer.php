@@ -432,12 +432,15 @@ function stock_and_prices_email(array $cycle, array $notes): int
 
 /**
  * Everything to order from Hummingbird for a month, one entry per item number,
- * each with who ordered it. Orders that are not submitted are included and marked
- * unfinished, and listed separately with contact details.
+ * each with who ordered it. While the month is open, orders that are not submitted are
+ * included and marked unfinished, and listed separately with contact details. Once it is
+ * locked nothing is marked: what was never submitted has moved to next month, and an order
+ * changed after submitting has gone in as it stood, so there is nothing left to chase.
  */
 function combined_order(array $cycle): array
 {
     $cycleId = (int) $cycle['id'];
+    $open = $cycle['status'] === 'open';
     $items = []; // keyed by variant id (one size of one product)
     $households = [];
     $startItem = function (array $row, int $priceCents) use (&$items): void {
@@ -473,7 +476,7 @@ function combined_order(array $cycle): array
         }
         $item['buyers'][] = ['line_id' => (int) $l['line_id'], 'household_id' => (int) $l['household_id'],
                              'household' => $l['household_name'], 'qty' => (int) $l['qty'],
-                             'unfinished' => $l['order_status'] !== 'submitted', 'out' => (bool) $l['out_of_stock']];
+                             'unfinished' => $open && $l['order_status'] !== 'submitted', 'out' => (bool) $l['out_of_stock']];
         unset($item);
         $households[$l['household_id']] = true;
     }
@@ -501,7 +504,7 @@ function combined_order(array $cycle): array
 
     return [
         'items' => $items,
-        'unfinished' => unfinished_orders($cycleId),
+        'unfinished' => $open ? unfinished_orders($cycleId) : [],
         'household_count' => count($households),
         'unit_count' => array_sum(array_column($items, 'qty')),
         'out_count' => array_sum(array_column($items, 'out_qty')),
@@ -536,6 +539,9 @@ function unfinished_orders(int $cycleId): array
 function month_report(array $cycle): array
 {
     $cycleId = (int) $cycle['id'];
+    // "Unfinished" is a thing to chase only while the month is open (Brent, 2026-12-26). After
+    // the lock an order changed since it was submitted is simply part of the order.
+    $open = $cycle['status'] === 'open';
     // Households with items of their own, and households that are only on a share.
     $ids = q('SELECT DISTINCT o.household_id FROM orders o JOIN order_lines l ON l.order_id = o.id
               WHERE o.cycle_id = ?', [$cycleId])->fetchAll(PDO::FETCH_COLUMN);
@@ -555,10 +561,10 @@ function month_report(array $cycle): array
             'people' => q('SELECT name FROM members WHERE household_id = ? AND active = 1 ORDER BY id',
                 [$householdId])->fetchAll(PDO::FETCH_COLUMN),
             // Has items of its own that were never submitted (or were changed after submitting).
-            'unfinished' => $summary['lines'] && $order['status'] !== 'submitted',
+            'unfinished' => $open && $summary['lines'] && $order['status'] !== 'submitted',
             // Never submitted at all. Such an order is left off at the lock and its items move to
             // next month, so this can only be true while the month is still open.
-            'never_submitted' => $summary['lines'] && $order['status'] !== 'submitted' && $order['submitted_at'] === null,
+            'never_submitted' => $open && $summary['lines'] && $order['status'] !== 'submitted' && $order['submitted_at'] === null,
             'summary' => $summary,
             // Null until the organizer marks the order paid; then when, and how (check, venmo or cash).
             'paid_at' => $order['paid_at'],

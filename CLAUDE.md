@@ -274,7 +274,10 @@ a little, and wants to be able to follow and lightly edit the code. So:
   has its items moved to its next-month list and left off the order (`roll_over_unsubmitted()`);
   nobody is emailed about it, since the last-call email and My order both say so beforehand. A
   household that submitted and then changed something without submitting again is different:
-  its order goes in as it stands. So after a lock, "unfinished" means only that second kind.
+  its order goes in as it stands. "Unfinished" is shown only while a month is open (Brent,
+  2026-12-26): once it is locked nothing is flagged, on the combined order, the report or the
+  emailed report (`$open` in `combined_order()` and `month_report()`). Reopening brings the
+  flags back.
   `household_order_state()` counts an order as submitted if it was submitted at least once.
 - Several logins can share one household order.
 - Email: anything sent to many people at once goes into `email_queue` (`queue_email()`, or
@@ -370,6 +373,15 @@ a little, and wants to be able to follow and lightly edit the code. So:
 - Payment happens at pickup by check, Venmo or cash. The organizer marks each household's order
   paid with the method (`orders.paid_at`, `paid_method`) on the report page, for a locked or a
   closed month. Paid or not, nothing is recorded about amounts.
+- Past due (Brent, 2026-12-26): a household that owes something for a closed month and is
+  not marked paid. Nothing is stored for it; `past_due()` and `past_due_for_household()` in
+  `src/payments.php` work it out from `orders.paid_at`. Closing a month emails each such
+  household once (`past_due_emails_send()`, queued). From then on its members see a reminder
+  with the amount and the Venmo link at the top of My order and the home page
+  (`past_due_notices()`), until the organizer marks the order paid. The organizer sees a
+  "Past Due" card (`organizer_past_due()`) at the top of the Months page, for every closed
+  month, and at the top of a closed month's report, each row with the Check / Venmo / Cash
+  buttons. "Close the month" warns how many households are not marked paid.
 - On the report page the organizer can change the quantity on any line of a household's order
   with plus and minus, while the month is open or locked (`order_line_adjust()`); nought takes
   the line off. It does not set the order back to "not submitted" and emails nobody. "Email
