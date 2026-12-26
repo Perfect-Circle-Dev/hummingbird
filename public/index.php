@@ -139,6 +139,8 @@ if ($action === 'organizer') {
 // Home
 $cycle = current_cycle();
 page_start('Home');
+// A closed month this household has not been marked paid for: a reminder until it is.
+past_due_notices((int) $member['household_id']);
 ?>
 <div class="card stack">
   <?php if ($cycle && $cycle['status'] === 'open'): ?>

@@ -254,6 +254,12 @@ take('Pickup reminder',
     'An organizer presses "Send pickup reminder" on a locked month.',
     'Everyone in each household that owes something and is not marked paid.', 'pickup for', $rosa['email']);
 
+// ---- Payment reminder at close ----
+past_due_emails_send(find_cycle($cycleId));
+take('Payment reminder when a month is closed',
+    'An organizer closes a month while a household is not marked paid.',
+    'Everyone in each household that owes something and is not marked paid.', 'still due', $rosa['email']);
+
 // ---- 13 and 14. Someone is added to a household ----
 household_person_add($rosa, 'Sam', 'Alvarez', 'sam@example.com', '541-555-0142');
 take('Welcome to a household',

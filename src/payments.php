@@ -120,6 +120,108 @@ function pickup_emails_send(array $cycle): int
     return count($households);
 }
 
+// ---- Past due: a closed month that a household has not been marked paid for ----
+
+/**
+ * Every household that still owes for a closed month, newest month first: one row per
+ * household and month, as ['cycle' => the month, 'household' => its entry from
+ * month_report()]. Pass a month to look at that one only. A month that is not closed has
+ * nobody past due: until then payment is simply still expected at pickup.
+ */
+function past_due(?array $onlyCycle = null): array
+{
+    // Only closed months where somebody is unpaid are worked out in full, so this stays quick
+    // as the years of paid-up months pile up. Someone who is only on a share has no order
+    // row until they are marked paid, which is what the second half looks for.
+    $cycles = $onlyCycle ? [$onlyCycle] : q(
+        "SELECT c.* FROM cycles c WHERE c.status = 'closed' AND (
+            EXISTS (SELECT 1 FROM orders o WHERE o.cycle_id = c.id AND o.paid_at IS NULL
+                    AND EXISTS (SELECT 1 FROM order_lines l WHERE l.order_id = o.id))
+            OR EXISTS (SELECT 1 FROM shares s JOIN share_claims sc ON sc.share_id = s.id
+                       JOIN members m ON m.id = sc.member_id
+                       WHERE s.cycle_id = c.id AND NOT EXISTS (
+                           SELECT 1 FROM orders o WHERE o.cycle_id = c.id
+                              AND o.household_id = m.household_id AND o.paid_at IS NOT NULL)))
+         ORDER BY c.due_at DESC, c.id DESC")->fetchAll();
+    $rows = [];
+    foreach ($cycles as $cycle) {
+        if ($cycle['status'] !== 'closed') {
+            continue;
+        }
+        // The same test as the pickup reminder: something to pay, and not marked paid.
+        foreach (pickup_email_households($cycle) as $h) {
+            $rows[] = ['cycle' => $cycle, 'household' => $h];
+        }
+    }
+    return $rows;
+}
+
+/**
+ * The closed months one household still owes for, newest first, each as
+ * ['cycle' => the month, 'due_cents' => what it owes]. For the reminder on My order and
+ * the home page. Looked up, never created: a household with nothing on a month has no row.
+ */
+function past_due_for_household(int $householdId): array
+{
+    $cycles = q("SELECT c.* FROM cycles c WHERE c.status = 'closed' AND NOT EXISTS (
+                     SELECT 1 FROM orders o WHERE o.cycle_id = c.id AND o.household_id = ? AND o.paid_at IS NOT NULL)
+                 ORDER BY c.due_at DESC, c.id DESC", [$householdId])->fetchAll();
+    $owed = [];
+    foreach ($cycles as $cycle) {
+        $order = q('SELECT * FROM orders WHERE cycle_id = ? AND household_id = ?', [$cycle['id'], $householdId])->fetch()
+            ?: ['id' => 0, 'household_id' => $householdId, 'cycle_id' => $cycle['id']];
+        $due = order_summary($order)['due_cents'];
+        if ($due > 0) {
+            $owed[] = ['cycle' => $cycle, 'due_cents' => $due];
+        }
+    }
+    return $owed;
+}
+
+/**
+ * The payment reminder at the top of My order and the home page: one line for each closed
+ * month the household has not been marked paid for. It stays until the organizer marks the
+ * order paid (the "Past Due" list on the organizer's pages). Prints nothing when all is paid.
+ */
+function past_due_notices(int $householdId): void
+{
+    foreach (past_due_for_household($householdId) as $owed) {
+        $cycle = $owed['cycle'];
+        $link = venmo_link($owed['due_cents'], config('site_name') . ' ' . $cycle['label']);
+        echo '<p class="notice warn">Your ' . e(cycle_month_name($cycle)) . ' Hummingbird order of '
+            . money($owed['due_cents']) . ' has not been marked paid. '
+            . ($link ? '<a href="' . e($link) . '">Pay with Venmo</a>, or by check or cash.' : 'You can pay by check, Venmo or cash.')
+            . '</p>';
+    }
+}
+
+/**
+ * Sent when a month is closed, to each household that owes something and is not marked
+ * paid: what it owes, how to pay, and the order in full. Queued, so they go out a few a
+ * minute. Returns how many households were emailed.
+ */
+function past_due_emails_send(array $cycle): int
+{
+    $households = pickup_email_households($cycle);
+    $month = cycle_month_name($cycle);
+    foreach ($households as $h) {
+        $due = $h['summary']['due_cents'];
+        $link = venmo_link($due, config('site_name') . ' ' . $cycle['label']);
+        // {first_name} is filled in for each person in the household by email_household().
+        $body = "Hi {first_name},\n\n"
+            . "I've closed out our $month Hummingbird order, and your order isn't marked as paid yet.\n\n"
+            . "Your total for $month: " . money($due) . "\n\n"
+            . "You can pay by check, Venmo or cash.\n"
+            . ($link ? "\nMy Venmo link: $link\n" : '')
+            . "\nIf you have already paid, thank you! Let me know and I'll mark it.\n"
+            . "\nYour order:\n\n"
+            . order_text($h['summary'], "$month Total", 'Share items', true) . "\n"
+            . "You can see it any time at " . config('base_url') . "/?a=household&show=orders#previous-orders\n";
+        email_household((int) $h['id'], "Hummingbird order for {$cycle['label']}: " . money($due) . " still due", $body, true);
+    }
+    return count($households);
+}
+
 /**
  * The "order placed" email for one household. It goes out once the organizer has placed the
  * order with Hummingbird and entered what Hummingbird confirmed (anything out of stock, any

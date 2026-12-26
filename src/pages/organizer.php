@@ -13,6 +13,7 @@ const ORGANIZER_DONE = [
     'locked_rolled' => 'The month is locked. Prices are fixed and every fully claimed share is on the order. Items that were never submitted have been moved to those households\' lists for next month and are not on this order. The report has been emailed to the organizers.',
     'reopened' => 'The month is open again. Members can change their orders, and prices follow the catalog until you lock it.',
     'closed' => 'The month is closed. The final report has been emailed to the organizers.',
+    'closed_owing' => 'The month is closed. The final report has been emailed to the organizers. Households not marked paid are being emailed a payment reminder, and are listed under Past Due below.',
     'member_added'   => 'Member added. Nothing has been emailed to them.',
     'member_saved'   => 'Member saved.',
     'member_deleted' => 'Member deleted.',
@@ -84,7 +85,9 @@ function page_organizer(array $member, bool $isPost): void
             $householdId = (int) ($_POST['household_id'] ?? 0);
             $method = $do === 'paid' ? (string) ($_POST['method'] ?? '') : null;
             $ok = $cycle && order_set_paid($cycle, $householdId, $method);
-            redirect('/?a=organizer&month=' . $cycleId . '&view=report' . ($ok ? '' : '&problem=not_payable'));
+            // The Past Due list on the Months page sends back=months, to return there.
+            $back = ($_POST['back'] ?? '') === 'months' ? '/?a=organizer' : '/?a=organizer&month=' . $cycleId . '&view=report';
+            redirect($back . ($ok ? '' : '&problem=not_payable'));
         }
         if ($do === 'adjust') {
             // Plus and minus on a line of a household's order, on the report page.
@@ -189,6 +192,11 @@ function page_organizer(array $member, bool $isPost): void
             $done = 'closed';
             if (!$problem && $report !== null) {
                 month_report_email($cycle, $occasion, $report);
+                // Households not marked paid are emailed once, now (Brent, 2026-12-26). From
+                // here on they also see a reminder on the site until they are marked paid.
+                if (past_due_emails_send(find_cycle($cycleId)) > 0) {
+                    $done = 'closed_owing';
+                }
             }
         } elseif ($do === 'report') {
             // The "Email this report" button on the report page.
@@ -286,6 +294,7 @@ function organizer_months(): void
         echo '<p class="notice error" role="alert">' . e($problem) . '</p>';
     }
     organizer_queue_notice();
+    organizer_past_due(past_due(), true);
 
     if (!$cycle):
         $saved = saved_for_next_count(); ?>
@@ -349,6 +358,10 @@ function organizer_months(): void
           <input type="hidden" name="cycle_id" value="<?= (int) $cycle['id'] ?>">
           <h3>Close the month</h3>
           <p class="note">Do this when pickup is over and everyone has paid. Members stop seeing this order, and you can open the next month. Anything marked out of stock is carried over: items go to each household's "Saved for next month" list and shares go back to Share items. It can't be undone.</p>
+          <?php $owing = count(pickup_email_households($cycle)); ?>
+          <?php if ($owing): ?>
+            <p class="notice warn"><?= $owing ?> <?= $owing === 1 ? 'household is' : 'households are' ?> not marked paid. If you close now, <?= $owing === 1 ? 'it is' : 'they are' ?> emailed a payment reminder, <?= $owing === 1 ? 'sees' : 'see' ?> one on the site until you mark <?= $owing === 1 ? 'it' : 'them' ?> paid, and <?= $owing === 1 ? 'is' : 'are' ?> listed here under Past Due.</p>
+          <?php endif; ?>
           <label class="check"><input type="checkbox" name="sure" value="1" required> <?= e($cycle['label']) ?> is finished</label>
           <button class="btn" name="do" value="close">Close the month</button>
         </form>
@@ -441,11 +454,8 @@ function organizer_combined_order(array $cycle): void
     <?php if ($combined['unfinished']): ?>
       <div class="card stack">
         <h2>Unfinished orders</h2>
-        <?php if ($cycle['status'] === 'open'): ?>
+        <?php // Shown only while the month is open: combined_order() lists nobody after the lock. ?>
         <p class="note">These households have items in the list below, marked unfinished. <strong>Never submitted:</strong> unless they press "Submit my order" before you lock, their items move to their list for next month and are not ordered. <strong>Changed after submitting:</strong> their order goes in as it stands.</p>
-        <?php else: ?>
-        <p class="note">These households changed their order after submitting it and did not submit again. Their orders went in as they stood, and their items are in the list below, marked unfinished.</p>
-        <?php endif; ?>
         <ul class="plain">
           <?php foreach ($combined['unfinished'] as $o): ?>
             <li>
@@ -643,6 +653,56 @@ function organizer_order_placed(array $cycle): void
 }
 
 /**
+ * The "Past Due" card: households not marked paid for a closed month, each with the same
+ * Check / Venmo / Cash buttons as the report. $rows comes from past_due(). On the Months
+ * page ($allMonths) it covers every closed month and says which; on a month's report it is
+ * that month alone. Marking one paid takes it off the list and ends the reminder the
+ * household sees on the site. Nothing is shown when nobody is past due.
+ */
+function organizer_past_due(array $rows, bool $allMonths): void
+{
+    if (!$rows) {
+        return;
+    }
+    ?>
+    <div class="card stack" id="past-due">
+      <h2>Past Due</h2>
+      <p class="note">Not marked paid for a month that is closed. Each of these households sees a payment reminder on My order and the home page until you mark it paid here.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Household</th><?= $allMonths ? '<th>Month</th>' : '' ?><th>Total due</th><th>Paid</th></tr></thead>
+          <tbody>
+          <?php foreach ($rows as $row):
+              $h = $row['household'];
+              $cycleId = (int) $row['cycle']['id']; ?>
+            <tr>
+              <td><?= e($h['name']) ?></td>
+              <?php if ($allMonths): ?>
+                <td><a href="/?a=organizer&amp;month=<?= $cycleId ?>&amp;view=report"><?= e($row['cycle']['label']) ?></a></td>
+              <?php endif; ?>
+              <td><strong><?= money($h['summary']['due_cents']) ?></strong></td>
+              <td>
+                <form method="post" action="/?a=organizer" class="pay">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="cycle_id" value="<?= $cycleId ?>">
+                  <input type="hidden" name="household_id" value="<?= (int) $h['id'] ?>">
+                  <?php if ($allMonths): ?><input type="hidden" name="back" value="months"><?php endif; ?>
+                  <input type="hidden" name="do" value="paid">
+                  <?php foreach (PAID_METHODS as $method => $label): ?>
+                    <button class="btn quiet" name="method" value="<?= $method ?>" aria-label="<?= e($h['name']) ?> paid for <?= e($row['cycle']['label']) ?> by <?= strtolower($label) ?>"><?= $label ?></button>
+                  <?php endforeach; ?>
+                </form>
+              </td>
+            </tr>
+          <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <?php
+}
+
+/**
  * The report for one month: what each household ordered and owes. Shows the current
  * figures, so it is an estimate while the month is open and final once it is closed.
  */
@@ -681,6 +741,8 @@ function organizer_report(array $cycle): void
       <p class="notice" role="status">Their order as it stands has been emailed to <?= (int) $_GET['told'] ?> <?= (int) $_GET['told'] === 1 ? 'person' : 'people' ?>.</p>
     <?php endif; ?>
     <?php if ($problem): ?><p class="notice error" role="alert"><?= e($problem) ?></p><?php endif; ?>
+
+    <?php organizer_past_due(past_due($cycle), false); ?>
 
     <?php if (!$report['households']): ?>
       <div class="card"><p>Nobody has ordered anything yet.</p></div>
