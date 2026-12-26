@@ -305,6 +305,30 @@
   });
 })();
 
+// Organizer, opening or editing a month: "Pickup day" follows the order deadline, two days
+// later (the number is on the box, data-days-after). Once the pickup day has been changed
+// by hand it is left alone. Without JavaScript the server fills an empty box the same way.
+(function () {
+  var due = document.getElementById('due_date');
+  var pickup = document.getElementById('pickup_date');
+  if (!due || !pickup) return;
+  var days = parseInt(pickup.getAttribute('data-days-after'), 10) || 0;
+  function twoDigits(n) { return (n < 10 ? '0' : '') + n; }
+  // "2026-12-14" -> "2026-12-16". The Date does the work of crossing a month or a year end.
+  function dayAfter(text) {
+    var parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+    if (!parts) return '';
+    var d = new Date(+parts[1], +parts[2] - 1, +parts[3] + days);
+    return d.getFullYear() + '-' + twoDigits(d.getMonth() + 1) + '-' + twoDigits(d.getDate());
+  }
+  // The box is "ours" while it is empty or still holds the day worked out from the deadline.
+  var ours = pickup.value === '' || pickup.value === dayAfter(due.value);
+  pickup.addEventListener('input', function () { ours = pickup.value === ''; });
+  due.addEventListener('input', function () {
+    if (ours) pickup.value = dayAfter(due.value);
+  });
+})();
+
 // My order page: "My favorites" and "Browse by category" fold away when their heading is
 // pressed (the browser does that by itself). This only remembers the choice, so a box is
 // still folded on the next visit. Each box says what to remember it as (data-remember).

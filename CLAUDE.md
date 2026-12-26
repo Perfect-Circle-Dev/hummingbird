@@ -370,6 +370,12 @@ a little, and wants to be able to follow and lightly edit the code. So:
   `--dry-run` lists who would be archived without changing anything.
 - Pickup is always after 4 pm: `pickup_text()` adds `PICKUP_TIME` to each month's pickup note
   wherever members see it (order page, emails). Show the note with `pickup_text()`, never raw.
+- The month's form has a "Pickup day" date box, not a typed note (Brent, 2026-12-26). It is
+  filled in as two days after the order deadline (`PICKUP_DAYS_AFTER`): by `site.js` as the
+  deadline is picked, and by the server when the box is left empty (`pickup_day()` in
+  `src/organizer.php`). The date is kept in `cycles.pickup_date` and the note members see,
+  `cycles.pickup_note`, is always written from it as "Pickup from Wednesday, Dec 16". So a
+  month always has a pickup day. A month from before the box existed has a note and no date.
 - PayPal is a fourth way to pay (Brent, 2026-12-26). `settings.paypal_handle` is his PayPal.Me
   name ("BrentHefley", set on the Settings page; a pasted link is cut down to the name). When
   it is set, the order placed, pickup and past-due emails say "by check, Venmo, PayPal or cash"

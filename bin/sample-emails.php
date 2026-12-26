@@ -169,7 +169,7 @@ take('Sign-in link, sent by an organizer',
 
 // ---- 3. Time to order ----
 next_cycle();
-cycle_open($label, local_to_utc($due->format('Y-m-d'), '19:00'), 'Pickup from ' . $pickup->format('l, M j'));
+cycle_open($label, local_to_utc($due->format('Y-m-d'), '19:00'), $pickup->format('Y-m-d'));
 $cycle = current_cycle();
 $cycleId = (int) $cycle['id'];
 $almondShare = share_start($almonds, (int) $priya['id'], 10);   // 10 of 25 lb, so it shows as open

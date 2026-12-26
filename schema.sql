@@ -93,7 +93,8 @@ CREATE TABLE IF NOT EXISTS cycles (
     id INTEGER PRIMARY KEY,
     label TEXT NOT NULL UNIQUE,          -- e.g. "December 2026"
     due_at TEXT NOT NULL,                -- deadline shown to members (soft)
-    pickup_note TEXT,
+    pickup_date TEXT,                    -- the pickup day, "2026-12-16"; pickup_note is written from it
+    pickup_note TEXT,                    -- "Pickup from Wednesday, Dec 16", as members see it
     status TEXT NOT NULL DEFAULT 'open', -- next, open, locked, closed
     locked_at TEXT,
     closed_at TEXT,

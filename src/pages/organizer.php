@@ -71,7 +71,7 @@ function page_organizer(array $member, bool $isPost): void
         $cycleId = (int) ($_POST['cycle_id'] ?? 0);
         $label = (string) ($_POST['label'] ?? '');
         $due = local_to_utc((string) ($_POST['due_date'] ?? ''), (string) ($_POST['due_time'] ?? ''));
-        $note = (string) ($_POST['pickup_note'] ?? '');
+        $pickupDate = (string) ($_POST['pickup_date'] ?? '');
         $sure = !empty($_POST['sure']);
         $problem = null;
         $done = '';
@@ -165,10 +165,10 @@ function page_organizer(array $member, bool $isPost): void
         }
 
         if ($do === 'open') {
-            $problem = cycle_open($label, $due, $note);
+            $problem = cycle_open($label, $due, $pickupDate);
             $done = 'opened';
         } elseif ($do === 'save') {
-            $problem = cycle_update($cycleId, $label, $due, $note);
+            $problem = cycle_update($cycleId, $label, $due, $pickupDate);
             $done = 'saved';
         } elseif ($do === 'lock') {
             // Locking needs a ticked box first, so it can't happen by a stray tap.
@@ -268,10 +268,16 @@ function organizer_month_fields(?array $cycle): void
         <input id="due_time" name="due_time" type="time" value="<?= $cycle ? e(fmt_local($cycle['due_at'], 'H:i')) : '19:00' ?>" required>
       </div>
     </div>
+    <?php // Pickup day: a date, filled in as two days after the deadline. site.js fills it as the
+          // deadline is picked (data-days-after), and leaves it alone once it has been changed by
+          // hand. Without the script, or left empty, the server works it out the same way when
+          // the form is saved. A month from before this box existed has a note but no date;
+          // it starts at two days after its deadline too.
+          $pickupDate = $cycle ? ($cycle['pickup_date'] ?? '') ?: pickup_date_default($cycle['due_at']) : ''; ?>
     <div>
-      <label for="pickup_note">Pickup note (optional)</label>
-      <input id="pickup_note" name="pickup_note" type="text" value="<?= e($cycle['pickup_note'] ?? '') ?>" placeholder="Pickup from Wednesday, Dec 16">
-      <p class="note">Members see this with "<?= e(PICKUP_TIME) ?>" added on the end, so there is no need to type the time.</p>
+      <label for="pickup_date">Pickup day</label>
+      <input id="pickup_date" name="pickup_date" type="date" value="<?= e($pickupDate) ?>" data-days-after="<?= PICKUP_DAYS_AFTER ?>">
+      <p class="note">Filled in as <?= PICKUP_DAYS_AFTER ?> days after the order deadline; pick another day if pickup is different this month. Members see it as "Pickup from Wednesday, Dec 16 <?= e(PICKUP_TIME) ?>".</p>
     </div>
     <?php
 }

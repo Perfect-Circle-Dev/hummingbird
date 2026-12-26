@@ -34,6 +34,7 @@ add_column_if_missing('variants', 'organic', 'INTEGER NOT NULL DEFAULT 0');
 add_column_if_missing('variants', 'raw', 'INTEGER NOT NULL DEFAULT 0');
 add_column_if_missing('cycles', 'placed_at', 'TEXT');
 add_column_if_missing('cycles', 'placed_note', 'TEXT');
+add_column_if_missing('cycles', 'pickup_date', 'TEXT');
 add_column_if_missing('members', 'first_name', "TEXT NOT NULL DEFAULT ''");
 add_column_if_missing('members', 'last_name', "TEXT NOT NULL DEFAULT ''");
 
