@@ -370,6 +370,13 @@ a little, and wants to be able to follow and lightly edit the code. So:
   `--dry-run` lists who would be archived without changing anything.
 - Pickup is always after 4 pm: `pickup_text()` adds `PICKUP_TIME` to each month's pickup note
   wherever members see it (order page, emails). Show the note with `pickup_text()`, never raw.
+- PayPal is a fourth way to pay (Brent, 2026-12-26). `settings.paypal_handle` is his PayPal.Me
+  name ("BrentHefley", set on the Settings page; a pasted link is cut down to the name). When
+  it is set, the order placed, pickup and past-due emails say "by check, Venmo, PayPal or cash"
+  and add "My PayPal link:" with the amount, under the Venmo link. All three get those lines
+  from `how_to_pay_text()` in `src/payments.php`. With no name set PayPal is not mentioned.
+  "PayPal" is also one of the paid buttons (`PAID_METHODS`). The reminder on the site still
+  names only Venmo, check and cash.
 - Payment happens at pickup by check, Venmo or cash. The organizer marks each household's order
   paid with the method (`orders.paid_at`, `paid_method`) on the report page, for a locked or a
   closed month. Paid or not, nothing is recorded about amounts.
@@ -429,6 +436,8 @@ Members said no to a "reorder last month" button; favorites cover it.
 
 - The Venmo pay link (`https://venmo.com/HANDLE?txn=pay&amount=..&note=..`) has not been tried
   with a real Venmo account.
+- The PayPal link with the amount on the end (`https://www.paypal.com/paypalme/NAME/12.34`)
+  has not been tried with a real payment.
 - No per-item deposit override on the Settings page yet (`variants.deposit_override_cents` exists).
 - The theme was checked in Chrome on Brent's laptop (phone and desktop widths, light and dark),
   not in Firefox, Safari or on a real phone.

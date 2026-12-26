@@ -208,7 +208,7 @@ function members_import(string $text): array
 
 /**
  * Saves the organizer's settings: group discount, the two deposit amounts, how long an
- * unfilled share stays listed, and the Venmo handle. Nothing is saved unless all of it
+ * unfilled share stays listed, and the Venmo and PayPal names. Nothing is saved unless all of it
  * is readable. Returns a problem code, or null if saved.
  */
 function settings_save(array $form): ?string
@@ -218,6 +218,7 @@ function settings_save(array $form): ?string
     $plastic = money_to_cents(trim((string) ($form['deposit_plastic'] ?? '')));
     $months = trim((string) ($form['share_expiry_months'] ?? ''));
     $venmo = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($form['venmo_handle'] ?? ''));
+    $paypal = paypal_handle_from((string) ($form['paypal_handle'] ?? ''));
     $cap = trim((string) ($form['email_daily_cap'] ?? ''));
 
     if (!is_numeric($discount) || $discount < 0 || $discount > 100) {
@@ -238,6 +239,7 @@ function settings_save(array $form): ?string
     set_setting('deposit_plastic_cents', (string) $plastic);
     set_setting('share_expiry_months', (string) (int) $months);
     set_setting('venmo_handle', $venmo);
+    set_setting('paypal_handle', $paypal);
 
     // New amounts take effect at once: deposits are worked out again for the whole catalog,
     // then open orders and saved-for-next-month lists are repriced. Locked and closed
