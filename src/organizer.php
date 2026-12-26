@@ -25,6 +25,33 @@ function local_to_utc(string $date, string $time): ?string
     return $dt->format('Y-m-d H:i:s');
 }
 
+/** Pickup is this many days after the order deadline, unless the organizer picks another day. */
+const PICKUP_DAYS_AFTER = 2;
+
+/** The day pickup would be for a deadline, as the form wants it: "2026-12-16". */
+function pickup_date_default(string $dueUtc): string
+{
+    return (new DateTime($dueUtc . ' UTC'))->setTimezone(new DateTimeZone(config('timezone')))
+        ->modify('+' . PICKUP_DAYS_AFTER . ' days')->format('Y-m-d');
+}
+
+/**
+ * A month's pickup day, from the "Pickup day" box on the month's form. $typed is the date as
+ * the form sends it ("2026-12-16"); if it is empty or can't be read, the day is worked out
+ * from the deadline. Returns the date to store and the note members see, which is written
+ * the same way every month: "Pickup from Wednesday, Dec 16". (pickup_text() adds "after
+ * 4pm" wherever the note is shown.)
+ */
+function pickup_day(string $typed, string $dueUtc): array
+{
+    $day = DateTime::createFromFormat('!Y-m-d', trim($typed));
+    $problems = DateTime::getLastErrors();
+    if (!$day || ($problems && ($problems['warning_count'] || $problems['error_count']))) {
+        $day = DateTime::createFromFormat('!Y-m-d', pickup_date_default($dueUtc));
+    }
+    return [$day->format('Y-m-d'), 'Pickup from ' . $day->format('l, M j')];
+}
+
 /**
  * Checks a month's name and deadline. Returns a short code for what is wrong
  * (the page turns it into a sentence), or null if both are fine.
@@ -43,7 +70,7 @@ function cycle_problem(string $label, ?string $dueUtc, int $exceptCycleId = 0): 
 }
 
 /** Opens a month for ordering. Returns a problem code, or null if it worked. */
-function cycle_open(string $label, ?string $dueUtc, string $pickupNote): ?string
+function cycle_open(string $label, ?string $dueUtc, string $pickupDate): ?string
 {
     $label = trim($label);
     if (current_cycle()) {
@@ -57,8 +84,9 @@ function cycle_open(string $label, ?string $dueUtc, string $pickupNote): ?string
     // The standing "next month" list becomes this month, so anything members saved
     // ahead of time is already on their orders (not yet submitted). A fresh
     // "next month" list is made the next time one is needed (see next_cycle).
-    q("UPDATE cycles SET label = ?, due_at = ?, pickup_note = ?, status = 'open' WHERE id = ?",
-        [$label, $dueUtc, trim($pickupNote) ?: null, $next['id']]);
+    [$pickupDate, $pickupNote] = pickup_day($pickupDate, $dueUtc);
+    q("UPDATE cycles SET label = ?, due_at = ?, pickup_date = ?, pickup_note = ?, status = 'open' WHERE id = ?",
+        [$label, $dueUtc, $pickupDate, $pickupNote, $next['id']]);
     return null;
 }
 
@@ -71,7 +99,7 @@ function saved_for_next_count(): int
 }
 
 /** Changes a month's name, deadline or pickup note. Returns a problem code, or null if it worked. */
-function cycle_update(int $cycleId, string $label, ?string $dueUtc, string $pickupNote): ?string
+function cycle_update(int $cycleId, string $label, ?string $dueUtc, string $pickupDate): ?string
 {
     $cycle = find_cycle($cycleId);
     if (!$cycle || !in_array($cycle['status'], ['open', 'locked'], true)) {
@@ -82,8 +110,9 @@ function cycle_update(int $cycleId, string $label, ?string $dueUtc, string $pick
     if ($problem) {
         return $problem;
     }
-    q('UPDATE cycles SET label = ?, due_at = ?, pickup_note = ? WHERE id = ?',
-        [$label, $dueUtc, trim($pickupNote) ?: null, $cycleId]);
+    [$pickupDate, $pickupNote] = pickup_day($pickupDate, $dueUtc);
+    q('UPDATE cycles SET label = ?, due_at = ?, pickup_date = ?, pickup_note = ? WHERE id = ?',
+        [$label, $dueUtc, $pickupDate, $pickupNote, $cycleId]);
     return null;
 }
 
