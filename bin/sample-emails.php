@@ -51,12 +51,14 @@ $realPath = (string) config('db_path');
 $realDriver = (string) config('mail_driver');
 $real = null;
 $venmo = '';
+$paypal = '';
 if (is_file($realPath)) {
     $real = new PDO('sqlite:' . $realPath);
     $real->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $real->exec('PRAGMA busy_timeout = 5000');
     // The real Venmo name, so the pay link in the pickup sample looks as it will.
     $venmo = (string) $real->query("SELECT value FROM settings WHERE key = 'venmo_handle'")->fetchColumn();
+    $paypal = (string) $real->query("SELECT value FROM settings WHERE key = 'paypal_handle'")->fetchColumn();
 }
 if (!$dryRun) {
     $check = $real ? $real->prepare('SELECT COUNT(*) FROM members WHERE email = ? COLLATE NOCASE AND is_admin = 1 AND active = 1') : null;
@@ -81,6 +83,7 @@ $CONFIG['db_path'] = $scratch;
 $CONFIG['mail_driver'] = 'log';
 db()->exec(file_get_contents(dirname(__DIR__) . '/schema.sql'));
 set_setting('venmo_handle', $venmo !== '' ? $venmo : 'Sample-Venmo-Name');
+set_setting('paypal_handle', $paypal !== '' ? $paypal : 'SamplePayPalName');
 
 // The samples collected so far, and which emails have already been taken.
 $samples = [];

@@ -580,7 +580,7 @@ function organizer_email(array $member): void
     page_end();
 }
 
-/** Settings page: discount, deposits, share expiry, Venmo name. */
+/** Settings page: discount, deposits, share expiry, Venmo and PayPal names. */
 function organizer_settings(): void
 {
     $dollars = fn(string $key, string $default): string => number_format(((int) setting($key, $default)) / 100, 2, '.', '');
@@ -615,6 +615,10 @@ function organizer_settings(): void
         <div>
           <label for="venmo_handle">Your Venmo name, without the @ (for the pay link in pickup emails)</label>
           <input id="venmo_handle" name="venmo_handle" type="text" value="<?= e(venmo_handle()) ?>" autocomplete="off">
+        </div>
+        <div>
+          <label for="paypal_handle">Your PayPal.Me name, the last part of your PayPal.Me link (for the pay link in emails). Leave it empty and PayPal is not mentioned.</label>
+          <input id="paypal_handle" name="paypal_handle" type="text" value="<?= e(paypal_handle()) ?>" autocomplete="off">
         </div>
         <div>
           <label for="email_daily_cap">Most emails the site may send in 24 hours (Resend's free plan allows 100)</label>

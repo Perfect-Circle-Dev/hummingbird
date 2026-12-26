@@ -221,7 +221,7 @@ function page_household(array $member, bool $isPost): void
             <li class="sum"><span>Share items</span><span><?= money($summary['shares_cents']) ?></span></li>
             <li class="sum due"><span>Total</span><span><?= money($summary['due_cents']) ?></span></li>
           </ul>
-          <?php if ($p['paid_method']): ?><p class="note">Paid by <?= e($p['paid_method'] === 'venmo' ? 'Venmo' : $p['paid_method']) ?>.</p><?php endif; ?>
+          <?php if ($p['paid_method']): ?><p class="note">Paid by <?= e(paid_how($p['paid_method'])) ?>.</p><?php endif; ?>
         </details>
       <?php endforeach; ?>
       </div>

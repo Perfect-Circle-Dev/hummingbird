@@ -52,6 +52,7 @@ INSERT OR IGNORE INTO settings (key, value) VALUES ('deposit_glass_cents', '150'
 INSERT OR IGNORE INTO settings (key, value) VALUES ('deposit_plastic_cents', '300'); -- per plastic jug, cube, bucket or pail
 INSERT OR IGNORE INTO settings (key, value) VALUES ('share_expiry_months', '3');
 INSERT OR IGNORE INTO settings (key, value) VALUES ('venmo_handle', '');  -- for the pay link in pickup emails
+INSERT OR IGNORE INTO settings (key, value) VALUES ('paypal_handle', 'BrentHefley');  -- PayPal.Me name, for the pay link in emails
 INSERT OR IGNORE INTO settings (key, value) VALUES ('email_daily_cap', '90'); -- most emails to send in 24 hours (Resend allows 100)
 
 -- Catalog, copied nightly from Hummingbird. A "variant" is one size of a product
@@ -111,7 +112,7 @@ CREATE TABLE IF NOT EXISTS orders (
     status TEXT NOT NULL DEFAULT 'draft', -- draft (unfinished) or submitted
     submitted_at TEXT,
     paid_at TEXT,
-    paid_method TEXT,                     -- check, venmo or cash
+    paid_method TEXT,                     -- check, venmo, paypal or cash
     updated_at TEXT,
     UNIQUE (cycle_id, household_id)
 );

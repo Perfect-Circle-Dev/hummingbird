@@ -2,7 +2,7 @@
 // Pickup day: split sheets for shared items, marking orders paid, and the pickup email.
 declare(strict_types=1);
 
-const PAID_METHODS = ['check' => 'Check', 'venmo' => 'Venmo', 'cash' => 'Cash'];
+const PAID_METHODS = ['check' => 'Check', 'venmo' => 'Venmo', 'paypal' => 'PayPal', 'cash' => 'Cash'];
 
 /**
  * An amount as you would read it off a kitchen scale or measuring jug.
@@ -57,10 +57,13 @@ function order_set_paid(array $cycle, int $householdId, ?string $method): bool
     return true;
 }
 
-/** "check", "Venmo" or "cash", as it reads in the middle of a sentence. */
+/** "check", "Venmo", "PayPal" or "cash", as it reads in the middle of a sentence. */
 function paid_how(?string $method): string
 {
-    return $method === 'venmo' ? 'Venmo' : (isset(PAID_METHODS[(string) $method]) ? (string) $method : 'other means');
+    if ($method === 'venmo' || $method === 'paypal') {
+        return PAID_METHODS[$method]; // names, so they keep their capitals
+    }
+    return isset(PAID_METHODS[(string) $method]) ? (string) $method : 'other means';
 }
 
 /** "Paid by Venmo on Dec 16", for pages and emails. */
@@ -86,6 +89,46 @@ function venmo_link(int $cents, string $note): ?string
         . '&note=' . rawurlencode($note);
 }
 
+/**
+ * The PayPal.Me name from Settings ("BrentHefley"), or '' if none is set. A whole link
+ * pasted into the box (https://www.paypal.com/paypalme/BrentHefley) is cut down to the name.
+ */
+function paypal_handle(): string
+{
+    return paypal_handle_from((string) setting('paypal_handle', ''));
+}
+
+/** Tidies what was typed in the PayPal box: the last part of a link, letters and digits only. */
+function paypal_handle_from(string $typed): string
+{
+    $parts = explode('/', trim(trim($typed), '/'));
+    return preg_replace('/[^A-Za-z0-9]/', '', (string) end($parts));
+}
+
+/** A PayPal.Me link that opens PayPal ready to pay this amount, or null if no name is set. */
+function paypal_link(int $cents): ?string
+{
+    $handle = paypal_handle();
+    if ($handle === '') {
+        return null;
+    }
+    return 'https://www.paypal.com/paypalme/' . $handle . '/' . number_format($cents / 100, 2, '.', '');
+}
+
+/**
+ * The "how to pay" lines of an email: the ways to pay, then the Venmo and PayPal links, each
+ * on a line of its own. PayPal is named only when a PayPal name is set under Settings.
+ * $atPickup is false for the email sent after a month is closed, when pickup is over.
+ */
+function how_to_pay_text(int $due, array $cycle, bool $atPickup = true): string
+{
+    $venmo = venmo_link($due, config('site_name') . ' ' . $cycle['label']);
+    $paypal = paypal_link($due);
+    return 'You can pay ' . ($atPickup ? 'at pickup ' : '') . 'by check, Venmo' . ($paypal ? ', PayPal' : '') . " or cash.\n"
+        . ($venmo ? "\nMy Venmo link: $venmo\n" : '')
+        . ($paypal ? "\nMy PayPal link: $paypal\n" : '');
+}
+
 /** Households that would get a pickup email now: something to pay, and not marked paid. */
 function pickup_email_households(array $cycle): array
 {
@@ -102,15 +145,13 @@ function pickup_emails_send(array $cycle): int
     $households = pickup_email_households($cycle);
     foreach ($households as $h) {
         $due = $h['summary']['due_cents'];
-        $link = venmo_link($due, config('site_name') . ' ' . $cycle['label']);
         $month = cycle_month_name($cycle);
         // {first_name} is filled in for each person in the household by email_household().
         // No pickup day here: this reminder goes out after pickup has begun.
         $body = "Hi {first_name},\n\n"
             . "Just a reminder that your $month Hummingbird order is ready to pick up.\n\n"
             . "Your total for $month: " . money($due) . "\n\n"
-            . "You can pay at pickup by check, Venmo or cash.\n"
-            . ($link ? "\nMy Venmo link: $link\n" : '')
+            . how_to_pay_text($due, $cycle)
             . "\nYour order:\n\n"
             . order_text($h['summary'], "$month Total", 'Share items', true) . "\n"
             . "You can see it any time at " . config('base_url') . "/?a=order\n";
@@ -206,14 +247,13 @@ function past_due_emails_send(array $cycle): int
     $month = cycle_month_name($cycle);
     foreach ($households as $h) {
         $due = $h['summary']['due_cents'];
-        $link = venmo_link($due, config('site_name') . ' ' . $cycle['label']);
         // {first_name} is filled in for each person in the household by email_household().
-        $body = "Hi {first_name},\n\n"
+        // The wording is Brent's (2026-12-26).
+        $body = "Hey {first_name},\n\n"
             . "I've closed out our $month Hummingbird order, and your order isn't marked as paid yet.\n\n"
-            . "Your total for $month: " . money($due) . "\n\n"
-            . "You can pay by check, Venmo or cash.\n"
-            . ($link ? "\nMy Venmo link: $link\n" : '')
-            . "\nIf you have already paid, thank you! Let me know and I'll mark it.\n"
+            . "If you already paid and I forgot to mark it, let me know and I'll get that fixed.\n\n"
+            . "Your total for $month was: " . money($due) . "\n\n"
+            . how_to_pay_text($due, $cycle, false)
             . "\nYour order:\n\n"
             . order_text($h['summary'], "$month Total", 'Share items', true) . "\n"
             . "You can see it any time at " . config('base_url') . "/?a=household&show=orders#previous-orders\n";
@@ -237,10 +277,7 @@ function order_placed_text(array $cycle, array $h, string $note): string
     } elseif ($h['paid_at'] !== null) {
         $money = "Your total for $month is " . money($due) . ", and it is marked as paid. Thank you!\n";
     } else {
-        $link = venmo_link($due, config('site_name') . ' ' . $cycle['label']);
-        $money = "Your total for $month: " . money($due) . "\n\n"
-            . "You can pay at pickup by check, Venmo or cash.\n"
-            . ($link ? "\nMy Venmo link: $link\n" : '');
+        $money = "Your total for $month: " . money($due) . "\n\n" . how_to_pay_text($due, $cycle);
     }
     // {first_name} is filled in for each person in the household by email_household().
     return "Hi {first_name},\n\n"

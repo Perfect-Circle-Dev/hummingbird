@@ -791,7 +791,7 @@ function organizer_report(array $cycle): void
       <?php if ($canPay): ?>
         <p><strong>Collected <?= money($report['collected_cents']) ?> of <?= money($report['due_cents']) ?>.</strong>
           <?= $report['owing_count'] === 0 ? 'Everyone has paid.' : $report['owing_count'] . ' ' . ($report['owing_count'] === 1 ? 'household still has' : 'households still have') . ' to pay.' ?>
-          Tap Check, Venmo or Cash when a household pays.</p>
+          Tap Check, Venmo, PayPal or Cash when a household pays.</p>
       <?php endif; ?>
 
       <?php if ($cycle['status'] === 'locked'): ?>
