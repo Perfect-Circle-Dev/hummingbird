@@ -68,6 +68,11 @@ After that:
   which is 4 am Pacific in winter and 5 am in summer. On other days it does not restart. The
   site is offline for about a minute. The time is `RESTART_AT` at the top of
   `deploy/setup-auto.sh`; empty switches it off. `uptime -s` says when it last started.
+- **The web server's speed settings** for this site are in `deploy/nginx-speed.conf`: the
+  stylesheet and script are sent compressed, everything travels over one connection (HTTP/2),
+  and browsers may keep the stylesheet, script, logo and icons for a year (their addresses
+  carry a version number that changes with the file). `deploy/setup-auto.sh` installs them,
+  so a change to that file needs the script run again.
 - **Queued emails go out every minute.** Group emails and pickup emails wait in a queue and
   `bin/mail-jobs.php` sends a few at a time, under the daily limit set on the Settings page.
   The same job sends the last-call reminder a day before a deadline, and share-expiry warnings.

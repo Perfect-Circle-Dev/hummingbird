@@ -13,6 +13,7 @@
 #      that often and updates when main has moved. It is off (0).
 #   5. Each night: the catalog refresh, then a database backup (a copy is emailed weekly).
 #   6. Every minute: emails waiting in the queue are sent.
+#   7. The web server's speed settings for this site (deploy/nginx-speed.conf).
 set -euo pipefail
 
 # How often the server looks at GitHub by itself, in minutes (1 to 30).
@@ -157,6 +158,39 @@ else
         echo "    PROBLEM: could not add the fonts rule to $SITE; it has been left as it was."
         READY=0
     fi
+fi
+
+echo "==> Web server: speed settings"
+# deploy/nginx-speed.conf (compression, HTTP/2, letting browsers keep the stylesheet, script
+# and pictures) is copied to where nginx keeps such pieces, and the site file gets one line
+# that reads it in. The site file itself is not rewritten, for the reason given above.
+# nginx tests the result before it is used; if it objects, both files go back as they were.
+SPEED=/etc/nginx/snippets/hummingbird-speed.conf
+if [ ! -f "$SITE" ]; then
+    echo "    No site file yet; deploy/setup-server.sh writes it."
+else
+    cp "$SITE" "$SITE.before-speed"
+    HAD_SPEED=0
+    if [ -f "$SPEED" ]; then
+        cp "$SPEED" "$SPEED.before"
+        HAD_SPEED=1
+    fi
+    install -D -m 644 "$APP_DIR/deploy/nginx-speed.conf" "$SPEED"
+    if ! grep -q "include $SPEED;" "$SITE"; then
+        # Goes in just above the first "location / {" (and the comment over it, if there is
+        # one), which is in the part of the file that answers https.
+        perl -0pi -e "s|((?:\\n[ \\t]*#[^\\n]*)?\\n[ \\t]*location / \\{)|\\n    # Speed settings; see deploy/nginx-speed.conf in the repo.\\n    include $SPEED;\\n\$1|" "$SITE"
+    fi
+    if grep -q "include $SPEED;" "$SITE" && nginx -t 2>/dev/null; then
+        systemctl reload nginx
+        echo "    Set: compression, HTTP/2, and browsers may keep the stylesheet, script and pictures."
+    else
+        cp "$SITE.before-speed" "$SITE"
+        if [ "$HAD_SPEED" -eq 1 ]; then cp "$SPEED.before" "$SPEED"; else rm -f "$SPEED"; fi
+        echo "    PROBLEM: nginx did not accept the speed settings; the web server is left as it was."
+        READY=0
+    fi
+    rm -f "$SPEED.before"
 fi
 
 echo "==> The Gitupdate command"
