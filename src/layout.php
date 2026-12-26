@@ -43,7 +43,13 @@ function page_start(string $title): void
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
 <title><?= e($title) ?> · <?= e(config('site_name')) ?></title>
+<?php // All three fonts are on screen at once on every page (the site's name in the header,
+      // bold buttons, body text), so the browser is told to start fetching them straight away
+      // and not after it has read the stylesheet. That shortens the moment when headings and
+      // bold text show in a stand-in font. ?>
 <link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/atkinson-hyperlegible-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/bricolage-grotesque-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= e(asset('site.css')) ?>">
 <?php // The dancing bean in the browser tab, and as the icon an iPhone uses for "Add to Home
       // Screen". These two files are only icons: unlike logo.*, they put nothing in the header. ?>

@@ -336,6 +336,14 @@ a little, and wants to be able to follow and lightly edit the code. So:
   (`RESTART_AT` at the top of the script; empty switches it off). `bin/check-reboot.php`
   still emails Brent at 15:00 if a restart is waiting, which now means the automatic one
   did not happen.
+- Speed (2026-12-26): `deploy/nginx-speed.conf` holds this site's nginx settings for
+  compression of the stylesheet and script, HTTP/2, and a year's browser caching of files
+  linked with a version number (`asset()`; only an address with `?v=` is cached like that).
+  `deploy/setup-auto.sh` copies it to `/etc/nginx/snippets/hummingbird-speed.conf` and adds
+  an `include` line to the site file, testing with `nginx -t` and putting things back if it
+  fails. So a new file under `public/` must be linked through `asset()`, or a changed copy
+  would not reach browsers. All three fonts are preloaded in `page_start()`. The pages
+  themselves take a few milliseconds to build; there was nothing to speed up in PHP.
 - Backups (`bin/backup.php`): nightly, gzipped, 30 kept in `data/backups/`, with the newest
   emailed to `admin_email` once a week. Sessions, sign-in links, queued emails and the text of
   logged emails are stripped from every copy. Restore steps are in README.md.
